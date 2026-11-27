@@ -282,23 +282,15 @@ class TvRunner:
 
     @staticmethod
     def _select_b2_destination(path, media_path_details):
-        destinations = {}
-        for detail in media_path_details or []:
-            uri = detail.get("path", "")
-            if uri.startswith("b2://"):
-                destinations.setdefault(uri, []).append(detail)
+        destinations = [
+            detail
+            for detail in media_path_details or []
+            if detail.get("path", "").startswith("b2://")
+        ]
         if not destinations:
             return None
-        if len(destinations) > 1:
-            configured_uri = get_b2_uri_for_local_path(Path(path))
-            if configured_uri not in destinations:
-                raise ValueError(
-                    f"Ambiguous B2 media paths for {path}: {sorted(destinations)}"
-                )
-            uri = configured_uri
-        else:
-            uri = next(iter(destinations))
-        detail = min(destinations[uri], key=lambda item: item["pk"])
+        detail = max(destinations, key=lambda item: item["pk"])
+        uri = detail["path"]
         parsed = urlsplit(uri)
         if (
             parsed.scheme != "b2"

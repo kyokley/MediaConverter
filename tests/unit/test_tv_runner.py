@@ -346,9 +346,9 @@ class TestTvRunner:
             {
                 "pk": 9,
                 "path": "b2://remote-bucket/archive/nested/Show/",
-                "skip": False,
+                "skip": True,
                 "bucket": "remote-bucket",
-                "b2_upload_prefix": "archive/42/",
+                "b2_upload_prefix": "archive/99/",
             },
             {
                 "pk": 3,
@@ -362,10 +362,10 @@ class TestTvRunner:
         destination = self.tvRunner._select_b2_destination("/local/Show", details)
 
         assert destination == {
-            "pk": 3,
-            "skip": False,
+            "pk": 9,
+            "skip": True,
             "bucket": "remote-bucket",
-            "b2_upload_prefix": "archive/42/",
+            "b2_upload_prefix": "archive/99/",
         }
 
     def test_recorded_filename_updates_only_selected_media_path(
@@ -974,32 +974,44 @@ class TestTvRunner:
         upload.assert_not_called()
         post.assert_not_called()
 
-    def test_ambiguous_paths_prefer_configured_destination_when_present(self, mocker):
-        mocker.patch(
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_select_latest_b2_path_independent_of_order_and_configuration(
+        self, mocker, reverse
+    ):
+        configured_uri = "b2://configured/999/Show/"
+        latest_uri = "b2://latest/002/Show/"
+        mapping = mocker.patch(
             "tv_runner.get_b2_uri_for_local_path",
-            return_value="b2://configured/prefix/Show/",
+            return_value=configured_uri,
         )
-        destination = self.tvRunner._select_b2_destination(
-            "/local/Show",
-            [
-                {
-                    "pk": 1,
-                    "path": "b2://other/Show/",
-                    "bucket": "other",
-                    "b2_upload_prefix": "other/42/",
-                },
-                {
-                    "pk": 2,
-                    "path": "b2://configured/prefix/Show/",
-                    "bucket": "configured",
-                    "b2_upload_prefix": "custom/42/",
-                },
-            ],
-        )
+        details = [
+            {
+                "pk": 3,
+                "path": configured_uri,
+                "skip": False,
+                "bucket": "configured",
+                "b2_upload_prefix": "configured/3/",
+            },
+            {
+                "pk": 20,
+                "path": latest_uri,
+                "skip": True,
+                "bucket": "latest",
+                "b2_upload_prefix": "latest/20/",
+            },
+        ]
+        if reverse:
+            details.reverse()
 
-        assert destination["pk"] == 2
-        assert destination["bucket"] == "configured"
-        assert destination["b2_upload_prefix"] == "custom/42/"
+        destination = self.tvRunner._select_b2_destination("/local/Show", details)
+
+        assert destination == {
+            "pk": 20,
+            "skip": True,
+            "bucket": "latest",
+            "b2_upload_prefix": "latest/20/",
+        }
+        mapping.assert_not_called()
 
     def test_existing_remote_encoded_name_is_not_uploaded(self, mocker, temp_directory):
         source = temp_directory / "episode.mkv"
@@ -1089,25 +1101,33 @@ class TestTvRunner:
         upload.assert_not_called()
         post.assert_not_called()
 
-    def test_select_ambiguous_b2_paths_fails(self):
-        with pytest.raises(ValueError, match="Ambiguous B2 media paths"):
-            self.tvRunner._select_b2_destination(
-                "/local/Show",
-                [
-                    {
-                        "pk": 1,
-                        "path": "b2://one/Show/",
-                        "bucket": "one",
-                        "b2_upload_prefix": "one/42/",
-                    },
-                    {
-                        "pk": 2,
-                        "path": "b2://two/Show/",
-                        "bucket": "two",
-                        "b2_upload_prefix": "two/42/",
-                    },
-                ],
-            )
+    def test_select_latest_duplicate_uri_record(self):
+        destination = self.tvRunner._select_b2_destination(
+            "/local/Show",
+            [
+                {
+                    "pk": 1,
+                    "path": "b2://bucket/Show/",
+                    "skip": False,
+                    "bucket": "old-bucket",
+                    "b2_upload_prefix": "old/1/",
+                },
+                {
+                    "pk": 8,
+                    "path": "b2://bucket/Show/",
+                    "skip": True,
+                    "bucket": "new-bucket",
+                    "b2_upload_prefix": "new/8/",
+                },
+            ],
+        )
+
+        assert destination == {
+            "pk": 8,
+            "skip": True,
+            "bucket": "new-bucket",
+            "b2_upload_prefix": "new/8/",
+        }
 
     def test_get_all_tv_b2_reverse_mapping(self, mocker, temp_directory):
         mocker.patch("utils.BASE_PATH", temp_directory)
