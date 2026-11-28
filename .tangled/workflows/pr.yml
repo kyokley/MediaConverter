@@ -2,6 +2,7 @@ workflows:
   test:
     when:
       - event: pull_request
+        branch: "**"
     engine: microvm
     image: nixos
     dependencies:
@@ -15,6 +16,7 @@ workflows:
   format-checks:
     when:
       - event: pull_request
+        branch: "**"
     engine: microvm
     image: nixos
     dependencies:
