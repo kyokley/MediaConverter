@@ -14,6 +14,7 @@ MediaConverter is a Python service that converts local movie and TV files into H
 - `settings.py`: defaults and `MC_*` environment settings; optional `local_settings.py` overrides them.
 - `tests/unit/`, `tests/functional/`, `tests/integration/`: test suites; shared fixtures and sample media live in `tests/conftest.py` and `tests/data/`.
 - `Dockerfile`, `docker-compose.yml`, `Makefile`, `devenv.nix`: container runtime and developer workflows.
+- `.tangled/workflows/pr.yml`: independent pull-request test and formatting workflows, using Tangled's NixOS microVM engine.
 
 ## Run and verify
 
@@ -22,6 +23,7 @@ MediaConverter is a Python service that converts local movie and TV files into H
 - `make ci-tests` builds the development image, starts Compose services, and runs pytest. CI uses this command. `make tests` runs the interactive variant. Both require Docker and Docker Compose.
 - With local development dependencies installed, `pytest` runs the default suite. `pyproject.toml` disables sockets and excludes `tests/integration` by default. Run integration tests deliberately with `pytest tests/integration -o addopts=''`; these tests allow network access and may need external services.
 - `devenv test` runs CI's formatting/hook checks. `make autoformat` runs Black inside the development container; devenv also configures Ruff checks and formatting.
+- Tangled CI requires a spindle with the `microvm` engine and `nixos` image. The test workflow enables Docker; the formatting workflow installs devenv and uses its public Cachix cache. The spindle operator controls the workflow timeout (five minutes by default), which may need increasing for cold Docker or Nix builds.
 - `make up` starts Compose services. `make exec` queues the main task in the running service. `make down` removes Compose volumes (`down -v`), so check for data before running it.
 
 ## Changes that need care
