@@ -2,8 +2,11 @@ import pytest
 import mock
 import requests
 import uuid
+import runpy
+import sys
 from pathlib import Path
 
+import utils
 from utils import (
     get_localpath_by_filename,
     get_media_path_by_filename,
@@ -14,9 +17,7 @@ from utils import (
 class TestGetLocalpathByFilename:
     @pytest.fixture(autouse=True)
     def setUp(self, mocker):
-        mocker.patch("utils.WAITER_USERNAME", "waiter_username")
-
-        mocker.patch("utils.WAITER_PASSWORD", "waiter_password")
+        mocker.patch("utils.MEDIAVIEWER_API_KEY", "test-api-key")
 
         mocker.patch("utils.TIMEOUT", 5)
 
@@ -41,7 +42,7 @@ class TestGetLocalpathByFilename:
         self.mock_get.assert_called_once_with(
             "test_url",
             params={"title": self.test_filename},
-            auth=("waiter_username", "waiter_password"),
+            headers={"API-Key": "test-api-key"},
             timeout=5,
         )
 
@@ -57,7 +58,7 @@ class TestGetLocalpathByFilename:
         self.mock_get.assert_called_once_with(
             "test_url",
             params={"title": self.test_filename},
-            auth=("waiter_username", "waiter_password"),
+            headers={"API-Key": "test-api-key"},
             timeout=5,
         )
 
@@ -67,6 +68,75 @@ class TestGetLocalpathByFilename:
 
         assert get_media_path_by_filename(self.test_filename) == uri
         assert self.mock_get.call_args.kwargs["timeout"]
+
+
+@pytest.mark.parametrize("verb", ["GET", "POST", "PUT"])
+def test_media_viewer_requests_use_api_key(mocker, caplog, verb):
+    mocker.patch("utils.MEDIAVIEWER_API_KEY", "test-api-key")
+    mocker.patch("utils.time.sleep")
+    caplog.set_level("DEBUG", logger="utils")
+    request = mocker.patch(f"utils.requests.{verb.lower()}")
+    request.return_value.status_code = 200
+    url = "https://viewer.example/mediaviewer/api/mediafile/"
+    values = {"filename": "episode.mp4"}
+
+    if verb == "GET":
+        result = utils.get_data(url)
+    elif verb == "POST":
+        result = utils.post_data(values, url)
+    else:
+        result = utils.put_data(values, url)
+
+    assert result is request.return_value
+    assert request.call_count == (2 if verb == "POST" else 1)
+    for call in request.call_args_list:
+        assert call.kwargs["headers"] == {"API-Key": "test-api-key"}
+        assert "auth" not in call.kwargs
+        assert call.kwargs["verify"] == utils.VERIFY_REQUESTS
+        assert call.kwargs["timeout"] == utils.TIMEOUT
+    assert request.call_args_list[0].args == (url,)
+    assert request.call_args_list[0].kwargs["data"] == (
+        None if verb == "GET" else values
+    )
+    if verb == "POST":
+        assert request.call_args_list[1].args == (
+            utils.mediaviewer_infer_scrapers_url(),
+        )
+        assert request.call_args_list[1].kwargs["data"] == {}
+    assert "test-api-key" not in caplog.text
+
+
+@pytest.mark.parametrize("verb", ["GET", "POST", "PUT"])
+def test_media_viewer_request_failure_does_not_log_key(mocker, caplog, verb):
+    mocker.patch("utils.MEDIAVIEWER_API_KEY", "test-api-key")
+    request = mocker.patch(f"utils.requests.{verb.lower()}")
+    request.return_value.status_code = 403
+    request.return_value.raise_for_status.side_effect = requests.HTTPError(
+        "Forbidden", response=request.return_value
+    )
+    caplog.set_level("DEBUG", logger="utils")
+
+    with pytest.raises(requests.HTTPError):
+        utils._make_request(verb, "https://viewer.example/mediaviewer/api/tv/")
+
+    request.assert_called_once()
+    assert request.call_args.kwargs["headers"] == {"API-Key": "test-api-key"}
+    assert "auth" not in request.call_args.kwargs
+    assert "403" in caplog.text
+    assert "test-api-key" not in caplog.text
+
+
+@pytest.mark.parametrize("api_key", ["configured-key", None])
+def test_media_viewer_api_key_setting(monkeypatch, api_key):
+    monkeypatch.setitem(sys.modules, "local_settings", None)
+    if api_key is None:
+        monkeypatch.delenv("MC_MEDIAVIEWER_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("MC_MEDIAVIEWER_API_KEY", api_key)
+
+    configured = runpy.run_path(Path(utils.__file__).with_name("settings.py"))
+
+    assert configured["MEDIAVIEWER_API_KEY"] == (api_key or "")
 
 
 class TestUploadSubtitleFiles:

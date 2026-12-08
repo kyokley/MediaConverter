@@ -19,11 +19,10 @@ from settings import (
     GMAIL_PASSWORD,
     GMAIL_USER,
     MEDIA_FILE_EXTENSIONS,
+    MEDIAVIEWER_API_KEY,
     MEDIAVIEWER_SUFFIX,
     TIMEOUT,
     VERIFY_REQUESTS,
-    WAITER_PASSWORD,
-    WAITER_USERNAME,
 )
 
 log = logging.getLogger(__name__)
@@ -79,7 +78,7 @@ def post_data(values, url):
         infer_response = requests.post(
             infer_url,
             data={},
-            auth=(WAITER_USERNAME, WAITER_PASSWORD),
+            headers={"API-Key": MEDIAVIEWER_API_KEY},
             verify=VERIFY_REQUESTS,
             timeout=TIMEOUT,
         )
@@ -129,7 +128,7 @@ def _make_request(verb, url, values=None):
         request = request_method(
             url,
             data=values,
-            auth=(WAITER_USERNAME, WAITER_PASSWORD),
+            headers={"API-Key": MEDIAVIEWER_API_KEY},
             verify=VERIFY_REQUESTS,
             timeout=TIMEOUT,
         )
@@ -221,7 +220,7 @@ def get_media_path_by_filename(filename):
         resp = requests.get(
             mediaviewer_infer_scrapers_url(),
             params={"title": filename},
-            auth=(WAITER_USERNAME, WAITER_PASSWORD),
+            headers={"API-Key": MEDIAVIEWER_API_KEY},
             timeout=TIMEOUT,
         )
     except Exception as exc:
