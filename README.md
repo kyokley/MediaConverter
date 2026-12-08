@@ -6,6 +6,21 @@ TV and movie publication always uses Backblaze B2. Configure credentials with
 and optional `MC_B2_NAME_PREFIX` for local-path mapping. There is no local-only
 publication mode.
 
+## MediaViewer authentication
+
+Set `MC_DOMAIN` to the MediaViewer origin (without a trailing slash) and
+`MC_MEDIAVIEWER_API_KEY` to an active staff user's MediaViewer API key.
+MediaConverter sends the raw key in the `API-Key` header on all MediaViewer
+requests, including filename inference and scraper updates. Staff access is
+required for publication and scraper updates; `--skip-upload` still requires
+authenticated MediaViewer reads.
+
+The Compose worker passes `MC_MEDIAVIEWER_API_KEY` from the host environment.
+Keep the key private and use HTTPS outside trusted local development.
+`MC_WAITER_USERNAME` and `MC_WAITER_PASSWORD` are no longer used; there is no
+Basic-auth fallback. Update MediaViewer with API-key support for the converter
+endpoints before switching the worker.
+
 ## Conversion without publication
 
 Run either standalone runner with `--skip-upload` to keep local processing enabled

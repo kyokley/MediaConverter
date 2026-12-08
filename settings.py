@@ -10,8 +10,7 @@ logging.getLogger("faker").setLevel(logging.WARN)
 
 CELERY_VHOST = ""
 
-WAITER_USERNAME = os.getenv("MC_WAITER_USERNAME", "waiter")
-WAITER_PASSWORD = os.getenv("MC_WAITER_PASSWORD", "password")
+MEDIAVIEWER_API_KEY = os.getenv("MC_MEDIAVIEWER_API_KEY", "")
 
 LOCAL_MOVIE_PATHS = (
     os.getenv("MC_LOCAL_MOVIE_PATHS").split(",")

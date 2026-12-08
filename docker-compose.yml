@@ -16,6 +16,7 @@ services:
     environment:
       - BROKER=amqp://user:password@rabbitmq:5672/
       - MC_LOG_LEVEL=${MC_LOG_LEVEL:-INFO}
+      - MC_MEDIAVIEWER_API_KEY=${MC_MEDIAVIEWER_API_KEY:-}
     command: bash -c "sleep 15 && celery -A main worker --concurrency=1 --loglevel=$${MC_LOG_LEVEL:-INFO}"
     volumes:
       - .:/code
