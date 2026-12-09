@@ -20,7 +20,7 @@ workflows:
     engine: microvm
     image: nixos
     dependencies:
-      - devenv
+      - "github:cachix/devenv/v2.4.0#default"
     substituters:
       https://devenv.cachix.org: devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw=
     steps:
